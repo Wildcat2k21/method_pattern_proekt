@@ -1,0 +1,59 @@
+@startuml
+title ЛР15. Пул потоков (+ Producer–Consumer, Future/Promise)
+skinparam classAttributeIconSize 0
+skinparam shadowing false
+hide empty members
+
+class ThreadPool <<ThreadPool>> {
+  - workers : Vec<Worker>
+  - sender : Option<Sender<Job>>
+  + done_per_worker : Vec<usize>
+  + new(size) : ThreadPool
+  + size() : usize
+  + execute(job : FnOnce() + Send)
+  + submit<R>(job : FnOnce() -> R + Send) : Promise<R>
+  + shutdown() : &[usize]
+  + drop()
+}
+class Worker {
+  - handle : Option<JoinHandle<usize>>
+}
+class "Promise<R>" as Promise <<Future>> {
+  - rx : Receiver<R>
+  + wait() : R
+  + try_take() : Option<R>
+}
+class "mpsc-канал Job\n(Sender → Arc<Mutex<Receiver>>)" as Queue <<очередь>>
+note right of Queue
+  Producer–Consumer:
+  производитель — execute(),
+  потребители — рабочие потоки
+end note
+
+ThreadPool *-- "size" Worker
+ThreadPool --> Queue : Sender
+Worker --> Queue : recv() под Mutex
+ThreadPool ..> Promise : <<create>>
+
+enum Bot {
+  Greedy
+  Cautious
+  Explorer
+}
+class Outcome {
+  + bot : Bot
+  + seed : u64
+  + score : u32
+  + ticks : u32
+  + worker : String
+}
+class "оценка ботов" as Eval <<module>> {
+  + play(bot, seed) : Outcome
+  + evaluate_sequential(jobs) : Vec<Outcome>
+  + evaluate_pooled(pool, jobs) : Vec<Outcome>
+}
+Eval ..> ThreadPool : submit()
+Eval ..> Promise : wait()
+Eval ..> Outcome
+Outcome --> Bot
+@enduml

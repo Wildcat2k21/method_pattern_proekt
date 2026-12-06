@@ -1,0 +1,22 @@
+@startuml
+title ЛР12. Один такт App::run
+skinparam shadowing false
+participant App
+participant "Controller" as C
+participant "apply()" as A
+participant GameModel as M
+collections "Views" as V
+
+App -> C : actions(&model)
+C --> App : [Turn(↑)]
+App -> A : apply(&mut model, actions)
+A -> M : turn(↑)
+M --> A : Some(Turned(↑))
+A --> App : (changes, quit = false)
+App -> M : tick()
+M --> App : [Moved, Ate{score: 3}]
+loop для каждого представления
+  App -> V : update(&model, &changes)
+  V --> App : Option<String>
+end
+@enduml

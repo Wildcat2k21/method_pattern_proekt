@@ -1,0 +1,25 @@
+@startuml
+title ЛР7. Выполнение и отмена шага
+skinparam shadowing false
+participant "main" as M
+participant "History" as H
+participant "Step" as S
+participant "Game" as G
+
+M -> H : run(game, Input::Step.into_command())
+H -> S : execute(game)
+S -> G : check_move(next)
+S -> S : saved = {snake, food, rng, score}
+S -> G : advance_to(next, ate)
+alt съедена еда
+  S -> G : score += 1; respawn_food()
+end
+H -> H : done.push(Record{seq, command})
+
+== позже ==
+M -> H : rewind(game, 1)
+H -> H : done.pop()
+H -> S : undo(game)
+S -> G : snake, food, rng, score = saved
+S -> G : ticks -= 1
+@enduml

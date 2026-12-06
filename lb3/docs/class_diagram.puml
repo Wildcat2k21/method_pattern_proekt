@@ -1,0 +1,88 @@
+@startuml
+title ЛР3. Адаптер и Мост
+skinparam classAttributeIconSize 0
+skinparam shadowing false
+hide empty members
+
+package "Адаптер (Adapter)" {
+  interface InputSource <<Target>> {
+    + name() : &str
+    + poll() : Option<Direction>
+  }
+  class KeyboardAdapter <<Adapter>> {
+    - keyboard : LegacyKeyboard
+    - {static} translate(code : u8) : Option<Direction>
+    + poll() : Option<Direction>
+  }
+  class GamepadAdapter <<Adapter>> {
+    - pad : Gamepad
+    - dead_zone : f32
+    + {static} translate(x, y, dead_zone) : Option<Direction>
+    + poll() : Option<Direction>
+  }
+  class LegacyKeyboard <<Adaptee>> {
+    - buffer : VecDeque<u8>
+    + key_stroke(code : u8)
+    + read_scancode() : u8
+  }
+  class Gamepad <<Adaptee>> {
+    - samples : VecDeque<(f32, f32)>
+    + push_sample(x, y)
+    + read_stick() : (f32, f32)
+  }
+  InputSource <|.. KeyboardAdapter
+  InputSource <|.. GamepadAdapter
+  KeyboardAdapter o-- LegacyKeyboard
+  GamepadAdapter o-- Gamepad
+}
+
+class World <<Client>> {
+  + board : Board
+  + snake : Snake
+  + food : Option<Cell>
+  + score : u32
+  + tick(input : Option<Direction>) : Result<(), Collision>
+  + tile_at(cell) : Tile
+}
+World ..> InputSource : play()
+
+package "Мост (Bridge)" {
+  interface View <<Abstraction>> {
+    + surface() : &mut dyn Surface
+    + compose(world : &World)
+    + render(world : &World) : String
+  }
+  class BoardView <<RefinedAbstraction>> {
+    - surface : Box<dyn Surface>
+  }
+  class MiniMapView <<RefinedAbstraction>> {
+    - surface : Box<dyn Surface>
+    - scale : i32
+  }
+  interface Surface <<Implementor>> {
+    + kind() : &str
+    + begin(cols, rows)
+    + tile(col, row, tile : Tile)
+    + label(text)
+    + finish() : String
+  }
+  class TextSurface <<ConcreteImplementor>>
+  class SvgSurface <<ConcreteImplementor>> {
+    - size : i32
+  }
+  enum Tile {
+    Empty
+    Food
+    Body
+    Head
+  }
+  View <|.. BoardView
+  View <|.. MiniMapView
+  BoardView o-- Surface : мост
+  MiniMapView o-- Surface : мост
+  Surface <|.. TextSurface
+  Surface <|.. SvgSurface
+  Surface ..> Tile
+}
+View ..> World : читает
+@enduml

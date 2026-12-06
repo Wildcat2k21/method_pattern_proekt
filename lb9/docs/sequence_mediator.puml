@@ -1,0 +1,28 @@
+@startuml
+title ЛР9. Поедание еды: события расходятся через посредника
+skinparam shadowing false
+participant "Director\n(посредник)" as D
+participant SnakeUnit as S
+participant FoodUnit as F
+participant ScoreUnit as Sc
+participant AchievementUnit as A
+participant SoundUnit as Snd
+
+D -> S : step(board)
+S --> D : HeadMoved(13, 4)
+D -> F : take((13, 4))
+F --> D : FoodEaten +1
+D -> Sc : add(1)
+Sc --> D : ScoreChanged(1)
+D -> S : grow(1)
+S --> D : Grew(4)
+D -> Snd : play("хрум")
+D -> F : place(board, body)
+F --> D : FoodPlaced(1, 1)
+D -> A : check(score = 1, len)
+A --> D : Achievement(«Первый укус»)
+D -> A : check(score, len = 4)
+A --> D : —
+D -> Snd : play("фанфары")
+note over S, Snd : коллеги не знают друг о друге:\nкаждый только возвращает событие посреднику
+@enduml

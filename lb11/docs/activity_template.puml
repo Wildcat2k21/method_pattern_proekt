@@ -1,0 +1,32 @@
+@startuml
+title ЛР11. Скелет партии (Play::play) и точки расширения
+skinparam shadowing false
+start
+:arena = Arena::new(**board()**, **wrap()**, seed);
+:arena.refill(**food_on_field()**);
+repeat
+  if (tick >= **time_limit()**?) then (да)
+    :end = "время вышло";
+    break
+  endif
+  if (**finished(arena)** = Some?) then (да)
+    :end = причина режима;
+    break
+  endif
+  :dir = //strategy//.choose(arena);
+  :snake.turn(dir); arena.advance();
+  if (столкновение?) then (да)
+    :end = "стена" / "своё тело";
+    break
+  elseif (съедена еда?) then (да)
+    :score += **points(tick)**;
+    :arena.refill(**food_on_field()**);
+  endif
+repeat while ()
+:Report { score, ticks, length, end };
+stop
+legend right
+  **жирным** — шаги режима (GameMode)
+  //курсивом// — стратегия
+endlegend
+@enduml

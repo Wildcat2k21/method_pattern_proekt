@@ -1,0 +1,19 @@
+@startuml
+title ЛР13. Обработка команды Tick
+skinparam shadowing false
+participant "play_game\n(сервис)" as S
+participant EventStore as E
+participant GameState as G
+participant "decide()" as D
+database "lb13_events.log" as F
+
+S -> E : stream(game)
+E --> S : события партии
+S -> G : replay(события)
+G --> S : текущее состояние
+S -> D : decide(state, Tick, rng)
+D --> S : [Moved, FoodEaten, FoodSpawned]
+S -> E : append(game, события)
+E -> F : дописать строки
+note over E, F : только добавление;\nзаписанное не меняется
+@enduml

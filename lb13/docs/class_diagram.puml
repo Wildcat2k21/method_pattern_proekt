@@ -1,0 +1,86 @@
+@startuml
+title ЛР13. Event Sourcing
+skinparam classAttributeIconSize 0
+skinparam shadowing false
+hide empty members
+
+package "Запись (command side)" {
+  enum Command {
+    Start{player, board}
+    Turn(Direction)
+    Tick
+  }
+  class "decide()" as Decide <<function>> {
+    + decide(state : &GameState, cmd, rng) : Result<Vec<Event>, String>
+  }
+  class GameState <<Aggregate>> {
+    + player : String
+    + board : Option<Board>
+    + snake : Option<Snake>
+    + food : Option<Cell>
+    + tick, score : u32
+    + ended : Option<String>
+    + apply(event : &Event)
+    + {static} replay(events, until : Option<u32>) : GameState
+    + render() : Option<TextCanvas>
+  }
+}
+
+package "Журнал" {
+  class EventStore <<EventStore>> {
+    - path : PathBuf
+    - records : Vec<Record>
+    + {static} create(path) : EventStore
+    + {static} open(path) : Result<EventStore, String>
+    + append(game, events)
+    + all() : &[Record]
+    + stream(game) : Iterator<&Event>
+  }
+  class Record {
+    + seq : u64
+    + game : u32
+    + event : Event
+    + to_string() / from_str()
+  }
+  enum Event {
+    GameStarted{player, width, height}
+    FoodSpawned{cell}
+    Turned{tick, dir}
+    Moved{tick, head}
+    FoodEaten{tick, cell}
+    GameEnded{tick, reason}
+  }
+  EventStore *-- "*" Record
+  Record *-- Event
+}
+
+package "Чтение (проекции)" {
+  interface Projection {
+    + apply(record : &Record)
+    + {static} rebuild(records) : Self
+  }
+  class Leaderboard {
+    + best : BTreeMap<String, u32>
+    + top() : Vec<(&str, u32)>
+  }
+  class PlayerStats {
+    + by_player : BTreeMap<String, Stat>
+  }
+  class Heatmap {
+    + eaten : HashMap<Cell, u32>
+    + deaths : HashMap<Cell, u32>
+    + render() : Option<TextCanvas>
+  }
+  Projection <|.. Leaderboard
+  Projection <|.. PlayerStats
+  Projection <|.. Heatmap
+}
+
+class "play_game()" as Service <<service>>
+Service ..> EventStore : stream() → replay → decide → append()
+Service ..> Decide
+Decide ..> GameState : читает
+Decide ..> Event : порождает
+GameState ..> Event : apply()
+Projection ..> Record : сворачивает
+@enduml

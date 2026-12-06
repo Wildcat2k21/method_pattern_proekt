@@ -1,0 +1,95 @@
+@startuml
+title ЛР12. MVC
+skinparam classAttributeIconSize 0
+skinparam shadowing false
+hide empty members
+
+package "Model" {
+  class GameModel {
+    - board : Board
+    - snake : Snake
+    - food : Option<Cell>
+    - score, best, tick, games : u32
+    - status : Status
+    - speed : SpeedRules
+    - rng : Rng
+    + turn(dir) : Option<Change>
+    + toggle_pause() : Option<Change>
+    + restart() : Change
+    + tick() : Vec<Change>
+    .. чтение ..
+    + snake(), food(), score(), best(), status(), tick_no(), interval_ms()
+  }
+  enum Status {
+    Running
+    Paused
+    Over
+  }
+  enum Change {
+    Moved
+    Turned(Direction)
+    Ate{score}
+    NewBest(u32)
+    Crashed(Collision)
+    Paused
+    Resumed
+    Restarted
+  }
+  GameModel --> Status
+  GameModel ..> Change : возвращает
+}
+
+package "View" {
+  interface View {
+    + update(model : &GameModel, changes : &[Change]) : Option<String>
+  }
+  class BoardView {
+    + every : u32
+    + {static} frame(model) : String
+  }
+  class StatusLineView {
+    - last : Option<(u32, u32, Status)>
+  }
+  class EventLogView
+  View <|.. BoardView
+  View <|.. StatusLineView
+  View <|.. EventLogView
+}
+
+package "Controller" {
+  interface Controller {
+    + actions(model : &GameModel) : Vec<Action>
+  }
+  class "KeyboardController<I>" as Keyboard {
+    - lines : I : Iterator<Item = String>
+    + {static} parse(line) : Vec<Action>
+  }
+  class AutoPilot
+  enum Action {
+    Turn(Direction)
+    Pause
+    Restart
+    Quit
+  }
+  class "apply()" as Apply <<function>> {
+    + apply(model : &mut GameModel, actions) : (Vec<Change>, bool)
+  }
+  Controller <|.. Keyboard
+  Controller <|.. AutoPilot
+  Controller ..> Action
+  Apply ..> GameModel : операции
+}
+
+class App {
+  + model : GameModel
+  + views : Vec<Box<dyn View>>
+  + run(controller, max_ticks, out) : u32
+}
+
+App *-- GameModel
+App o-- "*" View
+App ..> Controller
+App ..> Apply
+View ..> GameModel : только чтение
+Controller ..> GameModel : только чтение\n(автопилот)
+@enduml

@@ -1,0 +1,79 @@
+@startuml
+title ЛР14. Репозиторий (+ Data Mapper)
+skinparam classAttributeIconSize 0
+skinparam shadowing false
+hide empty members
+
+interface Entity {
+  + id() : Id
+  + set_id(id)
+}
+class Player <<Entity>> {
+  + id : Id
+  + name : String
+  + favorite_board : (i32, i32)
+}
+class GameResult <<Entity>> {
+  + id : Id
+  + player_id : Id
+  + score : u32
+  + length : usize
+  + ticks : u32
+  + end : String
+}
+Entity <|.. Player
+Entity <|.. GameResult
+
+interface "Repository<T: Entity>" as Repository <<Repository>> {
+  + add(item : T) : Result<Id, RepoError>
+  + get(id) : Option<T>
+  + update(item : T) : Result<(), RepoError>
+  + remove(id) : Result<T, RepoError>
+  + find(pred : &dyn Fn(&T) -> bool) : Vec<T>
+  + all() : Vec<T>
+}
+class "InMemoryRepository<T>" as Mem {
+  - items : BTreeMap<Id, T>
+  - next_id : Id
+}
+class "FileRepository<T, M: Mapper<T>>" as File {
+  - path : PathBuf
+  - mapper : M
+  - cache : InMemoryRepository<T>
+  + {static} open(path, mapper) : Result<Self, RepoError>
+  - flush()
+}
+interface "Mapper<T>" as Mapper <<DataMapper>> {
+  + header() : &str
+  + to_row(item : &T) : Vec<String>
+  + read_row(cols : &[&str]) : Result<T, String>
+}
+class PlayerMapper
+class ResultMapper
+enum RepoError {
+  NotFound(Id)
+  Io(io::Error)
+  Corrupt{line, reason}
+}
+
+Repository <|.. Mem
+Repository <|.. File
+File *-- Mem : кеш
+File *-- Mapper
+Mapper <|.. PlayerMapper
+Mapper <|.. ResultMapper
+Repository ..> RepoError
+
+class "ScoreService<P, R>" as Service <<Service>> {
+  + players : P : Repository<Player>
+  + results : R : Repository<GameResult>
+  + register(name, board) : Result<Id, String>
+  + record(player_id, outcome) : Result<Id, String>
+  + rename(player_id, name)
+  + delete_player(player_id) : Result<usize, String>
+  + leaderboard(n) : Vec<(String, u32, u32)>
+  + summary(player_id) : Option<Summary>
+}
+Service o-- "2" Repository
+Repository ..> Entity
+@enduml

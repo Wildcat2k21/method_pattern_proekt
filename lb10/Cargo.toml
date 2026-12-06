@@ -1,0 +1,20 @@
+[package]
+name = "lb10"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+snake_core.workspace = true
+workspace-hack.workspace = true
+
+[lints]
+workspace = true
+
+[lib]
+doctest = false
+
+[[bin]]
+name = "lb10"
+path = "src/main.rs"
+test = false

@@ -1,0 +1,108 @@
+@startuml
+title ЛР2. Абстрактная фабрика и Прототип
+skinparam classAttributeIconSize 0
+skinparam shadowing false
+hide empty members
+left to right direction
+
+package "Абстрактная фабрика (Abstract Factory)" {
+  interface ThemeFactory <<AbstractFactory>> {
+    + name() : &str
+    + snake_skin() : Box<dyn SnakeSkin>
+    + food_style() : Box<dyn FoodStyle>
+    + terrain() : Box<dyn Terrain>
+  }
+  interface SnakeSkin <<AbstractProduct>> {
+    + head(dir) : char
+    + body() : char
+    + tail() : char
+  }
+  interface FoodStyle <<AbstractProduct>> {
+    + glyph(kind) : char
+  }
+  interface Terrain <<AbstractProduct>> {
+    + empty() : char
+    + wall() : char
+  }
+  class AsciiTheme <<ConcreteFactory>>
+  class BlockTheme <<ConcreteFactory>>
+  class OutlineTheme <<ConcreteFactory>>
+  class AsciiSkin
+  class AsciiFood
+  class AsciiTerrain
+  class "BlockSkin / BlockFood / BlockTerrain" as BlockProducts
+  class "OutlineSkin / OutlineFood / OutlineTerrain" as OutlineProducts
+
+  ThemeFactory <|.. AsciiTheme
+  ThemeFactory <|.. BlockTheme
+  ThemeFactory <|.. OutlineTheme
+  SnakeSkin <|.. AsciiSkin
+  FoodStyle <|.. AsciiFood
+  Terrain <|.. AsciiTerrain
+  AsciiTheme ..> AsciiSkin : <<create>>
+  AsciiTheme ..> AsciiFood : <<create>>
+  AsciiTheme ..> AsciiTerrain : <<create>>
+  BlockTheme ..> BlockProducts : <<create>>
+  OutlineTheme ..> OutlineProducts : <<create>>
+}
+
+class Scene <<Client>> {
+  + board : Board
+  + snake : Vec<Cell>
+  + walls : Vec<Cell>
+  + food : Vec<Box<dyn FoodPrototype>>
+  + scatter(registry, mix, count, rng) : usize
+  + render(theme : &dyn ThemeFactory) : TextCanvas
+}
+
+package "Прототип (Prototype)" {
+  interface FoodPrototype <<Prototype>> {
+    + kind() : FoodKind
+    + cell() : Cell
+    + points() : i32
+    + describe() : String
+    + clone_at(cell) : Box<dyn FoodPrototype>
+    + boosted(factor) : Box<dyn FoodPrototype>
+  }
+  class Fruit <<ConcretePrototype>> {
+    + kind : FoodKind
+    + cell : Cell
+    + points : i32
+    + growth : u32
+  }
+  class TimedBonus <<ConcretePrototype>> {
+    + cell : Cell
+    + points : i32
+    + ttl : u32
+  }
+  class Poison <<ConcretePrototype>> {
+    + cell : Cell
+    + penalty : i32
+    + shrink : u32
+  }
+  class FoodRegistry <<PrototypeRegistry>> {
+    - prototypes : BTreeMap<String, Box<dyn FoodPrototype>>
+    + {static} standard() : FoodRegistry
+    + register(name, prototype)
+    + get(name) : Option<&dyn FoodPrototype>
+    + spawn(name, cell) : Option<Box<dyn FoodPrototype>>
+  }
+  enum FoodKind {
+    Apple
+    Cherry
+    Banana
+    Golden
+    Poison
+  }
+  FoodPrototype <|.. Fruit
+  FoodPrototype <|.. TimedBonus
+  FoodPrototype <|.. Poison
+  FoodRegistry o-- "*" FoodPrototype : образцы
+  FoodPrototype ..> FoodKind
+}
+
+Scene ..> ThemeFactory : render()
+Scene ..> FoodRegistry : spawn()
+Scene o-- "*" FoodPrototype : копии
+FoodStyle ..> FoodKind
+@enduml

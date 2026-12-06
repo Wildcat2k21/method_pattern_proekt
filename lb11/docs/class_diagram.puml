@@ -1,0 +1,82 @@
+@startuml
+title ЛР11. Стратегия и Шаблонный метод
+skinparam classAttributeIconSize 0
+skinparam shadowing false
+hide empty members
+
+package "Стратегия (Strategy)" {
+  interface Strategy <<Strategy>> {
+    + name() : &str
+    + choose(arena : &Arena) : Direction
+  }
+  class RandomSafe <<ConcreteStrategy>> {
+    + 0 : Rng
+  }
+  class Greedy <<ConcreteStrategy>>
+  class Cautious <<ConcreteStrategy>>
+  class PathFinder <<ConcreteStrategy>>
+  class Adaptive <<Context>> {
+    - short : Box<dyn Strategy>
+    - long : Box<dyn Strategy>
+    - threshold : usize
+    + switches : Vec<(u32, &str)>
+  }
+  Strategy <|.. RandomSafe
+  Strategy <|.. Greedy
+  Strategy <|.. Cautious
+  Strategy <|.. PathFinder
+  Strategy <|.. Adaptive
+  Adaptive o-- "2" Strategy : меняет на лету
+}
+
+package "Шаблонный метод (Template Method)" {
+  interface GameMode <<AbstractClass>> {
+    + name() : &str
+    + board() : Board
+    + wrap() : bool
+    + food_on_field() : usize = 1
+    + time_limit() : u32 = 2000
+    + points(tick) : u32 = 1
+    + finished(arena) : Option<&str> = None
+  }
+  interface Play {
+    + play(strategy : &mut dyn Strategy, seed) : Report
+  }
+  note right of Play
+    impl<M: GameMode + ?Sized> Play for M
+    — шаблонный метод один для всех режимов
+    и не может быть переопределён
+  end note
+  class Classic <<ConcreteClass>>
+  class Borderless <<ConcreteClass>>
+  class TimeAttack <<ConcreteClass>>
+  class Report {
+    + score : u32
+    + ticks : u32
+    + length : usize
+    + end : &str
+  }
+  GameMode <|.. Classic
+  GameMode <|.. Borderless
+  GameMode <|.. TimeAttack
+  Play <|.. GameMode : blanket impl
+  Play ..> Report
+}
+
+class Arena {
+  + board : Board
+  + wrap : bool
+  + snake : Snake
+  + food : Vec<Cell>
+  + tick : u32
+  + target(d) : Cell
+  + is_free(c) : bool
+  + distance(a, b) : i32
+  + refill(n)
+  + advance() : Result<bool, &str>
+}
+
+Play ..> Strategy : choose() на каждом ходу
+Play ..> Arena : создаёт и ведёт
+Strategy ..> Arena : читает
+@enduml

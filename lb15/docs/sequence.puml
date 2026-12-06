@@ -1,0 +1,28 @@
+@startuml
+title ЛР15. submit → очередь → рабочий поток → Promise
+skinparam shadowing false
+participant main
+participant ThreadPool as P
+queue "очередь Job" as Q
+participant "pool-2" as W
+participant "Promise<Outcome>" as F
+
+main -> P : submit(|| play(Cautious, 5))
+P -> P : (tx, rx) = channel()
+P -> Q : send(Box<Job>)
+P --> main : Promise { rx }
+note over main : main не блокируется\nи ставит следующие задачи
+W -> Q : lock + recv()
+Q --> W : Job
+W -> W : play(Cautious, 5)
+W -> F : tx.send(Outcome)
+main -> F : wait()
+F --> main : Outcome
+
+== завершение ==
+main -> P : shutdown() / drop
+P -> Q : drop(Sender)
+W -> Q : recv()
+Q --> W : Err(Disconnected)
+W --> P : join → выполнено задач
+@enduml

@@ -1,0 +1,18 @@
+@startuml
+title ЛР10. Диаграмма состояний сеанса
+skinparam shadowing false
+[*] --> Menu
+Menu --> Countdown : Enter / new_game()
+Countdown --> Countdown : такт / n - 1
+Countdown --> Playing : такт, n = 1
+Countdown --> Menu : Menu
+Playing --> Playing : Arrow / turn()\nтакт / step()
+Playing --> Paused : Pause
+Playing --> GameOver : такт / столкновение
+Paused --> Playing : Pause
+Paused --> Menu : Menu
+GameOver --> Countdown : Enter / new_game()
+GameOver --> Menu : Menu
+note right of Paused : такт ничего не меняет
+note left of Countdown : стрелки игнорируются
+@enduml

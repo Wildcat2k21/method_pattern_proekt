@@ -1,0 +1,14 @@
+[package]
+name = "workspace-hack"
+version = "0.1.0"
+edition = "2024"
+publish = false
+description = "workspace-hack package, managed by hakari"
+
+# Крейт без кода. Выравнивает фичи транзитивных зависимостей, чтобы каждая работа
+# собиралась с тем же набором, что и остальные, и переиспользовала уже скомпилированные
+# артефакты из общего target/. Секцию между маркерами генерирует `cargo hakari generate`
+# по .config/hakari.toml — вручную её не правят.
+
+### BEGIN HAKARI SECTION
+### END HAKARI SECTION

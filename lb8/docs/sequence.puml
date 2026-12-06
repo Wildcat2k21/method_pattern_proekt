@@ -1,0 +1,24 @@
+@startuml
+title ЛР8. Ход через левый край в портал (цепочка arcade)
+skinparam shadowing false
+participant Chain
+participant "Bounds(wrap)" as B
+participant Portals as P
+participant Rocks as R
+participant Body as Bd
+participant Eating as E
+
+Chain -> B : handle(to = (-1, 1))
+B -> B : вне поля → to = (19, 1)
+B -> P : pass
+P -> P : (19, 1) — портал → to = (2, 8)
+P -> R : pass
+R -> Bd : pass (не камень)
+Bd -> E : pass (не тело)
+E -> E : еды нет, next = None
+E --> Chain : Move((2, 8))
+
+== цепочка classic ==
+Chain -> B : handle(to = (-1, 1))
+B --> Chain : Crash((-1, 1), "край поля")\nдальше запрос не идёт
+@enduml

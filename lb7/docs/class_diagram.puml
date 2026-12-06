@@ -1,0 +1,110 @@
+@startuml
+title ЛР7. Команда и Итератор
+skinparam classAttributeIconSize 0
+skinparam shadowing false
+hide empty members
+
+package "Команда (Command)" {
+  interface Command <<Command>> {
+    + execute(game : &mut Game) : Result<(), String>
+    + undo(game : &mut Game)
+    + describe() : String
+    + input() : Input
+  }
+  class Turn <<ConcreteCommand>> {
+    + to : Direction
+    - before : Option<Direction>
+  }
+  class Step <<ConcreteCommand>> {
+    - saved : Option<StepUndo>
+    - ate : bool
+  }
+  class StepUndo {
+    snake : Snake
+    food : Option<Cell>
+    rng : Rng
+    score : u32
+  }
+  enum Input {
+    Turn(Direction)
+    Step
+    + into_command() : Box<dyn Command>
+  }
+  class History <<Invoker>> {
+    - done : Vec<Record>
+    - next_seq : usize
+    + run(game, command) : Result<(), String>
+    + rewind(game, n) : Vec<String>
+    + recording() : Vec<Input>
+    + iter() : HistoryIter
+  }
+  class Record {
+    + seq : usize
+    + command : Box<dyn Command>
+  }
+  class Game <<Receiver>> {
+    + board : Board
+    + snake : Snake
+    + food : Option<Cell>
+    + score : u32
+    + ticks : u32
+    + rng : Rng
+    + render() : TextCanvas
+    + bot_inputs() : Vec<Input>
+  }
+  Command <|.. Turn
+  Command <|.. Step
+  Step *-- "0..1" StepUndo
+  History *-- "*" Record
+  Record *-- "1" Command
+  Command ..> Game : изменяет
+  Input ..> Command : <<create>>
+}
+
+package "Итератор (Iterator)" {
+  interface "Iterator<Item = T>" as Iter <<Iterator>> {
+    + next() : Option<T>
+    + size_hint() : (usize, Option<usize>)
+  }
+  interface DoubleEndedIterator {
+    + next_back() : Option<T>
+  }
+  interface ExactSizeIterator {
+    + len() : usize
+  }
+  class "HistoryIter<'a>" as HistoryIter <<ConcreteIterator>> {
+    - records : &'a [Record]
+    - front : usize
+    - back : usize
+  }
+  class "Segments<'a>" as Segments <<ConcreteIterator>> {
+    - body : &'a [Cell]
+    - heading : Direction
+    - front : usize
+  }
+  class Segment {
+    + index : usize
+    + cell : Cell
+    + kind : SegmentKind
+    + glyph : char
+  }
+  enum SegmentKind {
+    Head
+    Body
+    Tail
+  }
+  Iter <|-- DoubleEndedIterator
+  Iter <|-- ExactSizeIterator
+  Iter <|.. HistoryIter
+  DoubleEndedIterator <|.. HistoryIter
+  ExactSizeIterator <|.. HistoryIter
+  Iter <|.. Segments
+  ExactSizeIterator <|.. Segments
+  Segments ..> Segment : выдаёт
+  Segment --> SegmentKind
+}
+
+History ..> HistoryIter : iter(), IntoIterator for &History
+HistoryIter ..> Record : выдаёт
+Game ..> Segments : segments(&snake)
+@enduml

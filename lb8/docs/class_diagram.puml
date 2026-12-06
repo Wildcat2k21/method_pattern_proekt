@@ -1,0 +1,76 @@
+@startuml
+title ЛР8. Цепочка обязанностей
+skinparam classAttributeIconSize 0
+skinparam shadowing false
+hide empty members
+
+interface MoveHandler <<Handler>> {
+  + name() : &str
+  + handle(req : &mut MoveRequest, world : &World) : Outcome
+}
+class Link {
+  - next : Option<Box<dyn MoveHandler>>
+  ~ pass(req, world) : Outcome
+}
+class Bounds <<ConcreteHandler>> {
+  + wrap : bool
+  - link : Link
+}
+class Portals <<ConcreteHandler>> {
+  - link : Link
+}
+class Rocks <<ConcreteHandler>> {
+  - link : Link
+}
+class Body <<ConcreteHandler>> {
+  - link : Link
+}
+class Eating <<ConcreteHandler>> {
+  - link : Link
+}
+MoveHandler <|.. Bounds
+MoveHandler <|.. Portals
+MoveHandler <|.. Rocks
+MoveHandler <|.. Body
+MoveHandler <|.. Eating
+Bounds *-- Link
+Portals *-- Link
+Rocks *-- Link
+Body *-- Link
+Eating *-- Link
+Link o-- "0..1" MoveHandler : next
+
+class Chain <<Client>> {
+  - head : Option<Box<dyn MoveHandler>>
+  + {static} classic() : Chain
+  + {static} arcade() : Chain
+  + resolve(world, dir) : (Outcome, Vec<&str>)
+}
+class ChainBuilder {
+  + bounds(wrap) / portals() / rocks() / body() / eating()
+  + build() : Chain
+}
+class MoveRequest {
+  + from : Cell
+  + to : Cell
+  + trace : Vec<&str>
+}
+enum Outcome {
+  Move(Cell)
+  Eat(Cell, Food)
+  Crash(Cell, &str)
+}
+class World {
+  + board : Board
+  + snake : Snake
+  + rocks : Vec<Cell>
+  + portals : HashMap<Cell, Cell>
+  + food : HashMap<Cell, Food>
+  + ghost_ticks : u32
+}
+Chain o-- "0..1" MoveHandler : head
+ChainBuilder ..> Chain : <<create>>
+MoveHandler ..> MoveRequest : изменяет
+MoveHandler ..> Outcome
+MoveHandler ..> World : читает
+@enduml

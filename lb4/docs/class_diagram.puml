@@ -1,0 +1,93 @@
+@startuml
+title ЛР4. Компоновщик и Декоратор
+skinparam classAttributeIconSize 0
+skinparam shadowing false
+hide empty members
+
+package "Компоновщик (Composite)" {
+  interface LevelNode <<Component>> {
+    + name() : String
+    + cells() : Vec<Cell>
+    + blocks(cell) : bool
+    + shift(dx, dy)
+    + children() : &[Box<dyn LevelNode>]
+  }
+  class Rock <<Leaf>> {
+    + 0 : Cell
+  }
+  class Wall <<Leaf>> {
+    + from : Cell
+    + dir : Direction
+    + len : i32
+  }
+  class Group <<Composite>> {
+    + title : String
+    + items : Vec<Box<dyn LevelNode>>
+    + {static} new(title) : Group
+    + {static} room(title, corner, w, h) : Group
+    + with(node) : Group
+  }
+  LevelNode <|.. Rock
+  LevelNode <|.. Wall
+  LevelNode <|.. Group
+  Group o-- "*" LevelNode : items
+}
+
+class Match <<Client>> {
+  + snake : Snake
+  + food : Option<Cell>
+  + tick(level : &dyn LevelNode) : Result<Option<EatEvent>, Cell>
+}
+Match ..> LevelNode : blocks(), cells()
+
+package "Декоратор (Decorator)" {
+  interface ScoreRule <<Component>> {
+    + points(e : &EatEvent) : u32
+    + describe() : String
+  }
+  class BasePoints <<ConcreteComponent>>
+  class Combo <<Decorator>> {
+    + inner : Box<dyn ScoreRule>
+    + window : u32
+    + bonus : u32
+  }
+  class LengthBonus <<Decorator>> {
+    + inner : Box<dyn ScoreRule>
+    + per : usize
+  }
+  class HappyHour <<Decorator>> {
+    + inner : Box<dyn ScoreRule>
+    + from, to, factor : u32
+  }
+  class Cap <<Decorator>> {
+    + inner : Box<dyn ScoreRule>
+    + max : u32
+  }
+  class ScoreBuilder {
+    + {static} base() : ScoreBuilder
+    + combo(window, bonus) : ScoreBuilder
+    + length_bonus(per) : ScoreBuilder
+    + happy_hour(from, to, factor) : ScoreBuilder
+    + cap(max) : ScoreBuilder
+    + build() : Box<dyn ScoreRule>
+  }
+  class EatEvent {
+    + tick : u32
+    + since_last : u32
+    + length : usize
+    + value : u32
+  }
+  ScoreRule <|.. BasePoints
+  ScoreRule <|.. Combo
+  ScoreRule <|.. LengthBonus
+  ScoreRule <|.. HappyHour
+  ScoreRule <|.. Cap
+  Combo o-- "1" ScoreRule : inner
+  LengthBonus o-- "1" ScoreRule : inner
+  HappyHour o-- "1" ScoreRule : inner
+  Cap o-- "1" ScoreRule : inner
+  ScoreBuilder ..> ScoreRule : оборачивает
+  ScoreRule ..> EatEvent
+}
+Match ..> EatEvent : <<create>>
+@enduml

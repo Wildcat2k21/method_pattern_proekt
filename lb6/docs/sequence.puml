@@ -1,0 +1,37 @@
+@startuml
+title ЛР6. Цепочка заместителей: Guarded → Cached → Lazy → Remote
+skinparam shadowing false
+actor Игрок
+participant "GuardedLeaderboard" as G
+participant "CachedLeaderboard" as C
+participant "LazyLeaderboard" as L
+participant "RemoteLeaderboard" as R
+
+Игрок -> G : submit(h4cker, 9999 очк., 120 ходов)
+G -> G : validate()
+G --> Игрок : Err(Rejected)\n(сервер не вызывался)
+
+Игрок -> G : submit(zoe, 72 очк., 260 ходов)
+G -> C : submit(entry)
+C -> L : submit(entry)
+L -> R ** : connect() — 300 мс
+L -> R : submit(entry) — 120 мс
+R --> L : Ok
+L --> C : Ok
+C -> C : сбросить кеш
+C --> G : Ok
+G --> Игрок : Ok
+
+Игрок -> G : top(3)
+G -> C : top(3)
+C -> L : top(3)
+L -> R : top(3) — 120 мс
+R --> C : строки
+C -> C : запомнить (now, 3, строки)
+C --> Игрок : строки
+
+Игрок -> G : top(3) через 150 мс
+G -> C : top(3)
+C -> C : попадание в кеш (age < TTL)
+C --> Игрок : строки (сервер не вызывался)
+@enduml

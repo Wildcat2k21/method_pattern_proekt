@@ -1,0 +1,104 @@
+@startuml
+title ЛР5. Фасад и Приспособленец
+skinparam classAttributeIconSize 0
+skinparam shadowing false
+hide empty members
+
+class "main (клиент)" as Client <<Client>>
+
+package "Фасад (Facade)" {
+  class SnakeGame <<Facade>> {
+    - board : Board
+    - snake : Snake
+    - food : FoodField
+    - score : Scoreboard
+    - store : HighScoreStore
+    - speed : SpeedRules
+    - pending_growth : u32
+    + new(width, height, food_on_field, best_file, seed)
+    + turn(dir) : bool
+    + tick() : TickReport
+    + is_safe(dir) : bool
+    + head() : Cell
+    + nearest_food() : Option<Cell>
+    + frame() : String
+    + finish() : io::Result<Summary>
+  }
+  enum TickReport {
+    Moved
+    Ate
+    Crashed
+    AlreadyOver
+  }
+  class Summary {
+    + score, ticks, length
+    + previous_best : u32
+    + new_record : bool
+  }
+}
+
+package "Подсистемы" {
+  class Snake
+  class SpeedRules
+  class "rules" as Rules <<module>> {
+    + check_move()
+    + free_cells()
+  }
+  class FoodField {
+    - factory : FoodTypeFactory
+    - items : Vec<FoodItem>
+    + refill(board, blocked, target, tick)
+    + take(cell) : Option<FoodItem>
+    + nearest(from) : Option<Cell>
+  }
+  class Scoreboard {
+    + score : u32
+    + eaten : BTreeMap<&str, u32>
+    + record(item)
+  }
+  class HighScoreStore {
+    - path : PathBuf
+    + load() : u32
+    + save(best)
+  }
+  class Renderer {
+    + {static} frame(board, snake, food, hud) : String
+  }
+}
+
+package "Приспособленец (Flyweight)" {
+  class FoodTypeFactory <<FlyweightFactory>> {
+    - pool : HashMap<&str, Rc<FoodType>>
+    + get(name) : Rc<FoodType>
+    + created() : usize
+  }
+  class FoodType <<Flyweight>> {
+    + name : &str
+    + glyph : char
+    + points : u32
+    + growth : u32
+    + description : String
+    + sprite : Vec<u8>  (16×16 RGBA)
+  }
+  class FoodItem <<Context>> {
+    + cell : Cell
+    + spawned_at : u32
+    + kind : Rc<FoodType>
+  }
+  FoodTypeFactory o-- "5" FoodType : пул
+  FoodItem --> "1" FoodType : разделяемое\nсостояние
+}
+
+Client ..> SnakeGame : только фасад
+SnakeGame *-- Snake
+SnakeGame *-- SpeedRules
+SnakeGame *-- FoodField
+SnakeGame *-- Scoreboard
+SnakeGame *-- HighScoreStore
+SnakeGame ..> Renderer
+SnakeGame ..> Rules
+SnakeGame ..> TickReport
+SnakeGame ..> Summary
+FoodField *-- FoodTypeFactory
+FoodField *-- "*" FoodItem
+@enduml

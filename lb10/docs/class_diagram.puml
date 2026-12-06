@@ -1,0 +1,88 @@
+@startuml
+title ЛР10. Наблюдатель и Состояние
+skinparam classAttributeIconSize 0
+skinparam shadowing false
+hide empty members
+
+class Session <<Context>> <<ConcreteSubject>> {
+  - state : Option<Box<dyn State>>
+  + game : Game
+  + bus : EventBus
+  + tick : u32
+  + key(key : Key)
+  + tick()
+  + state_name() : &str
+  - transition(f)
+  ~ new_game()
+  ~ step() : Result<(), Collision>
+}
+
+package "Состояние (State)" {
+  interface State <<State>> {
+    + name() : &str
+    + on_key(self : Box<Self>, key, s : &mut Session) : Box<dyn State>
+    + on_tick(self : Box<Self>, s : &mut Session) : Box<dyn State>
+  }
+  class Menu <<ConcreteState>>
+  class "Countdown(u32)" as Countdown <<ConcreteState>>
+  class Playing <<ConcreteState>>
+  class Paused <<ConcreteState>>
+  class GameOver <<ConcreteState>>
+  enum Key {
+    Enter
+    Pause
+    Menu
+    Arrow(Direction)
+  }
+  State <|.. Menu
+  State <|.. Countdown
+  State <|.. Playing
+  State <|.. Paused
+  State <|.. GameOver
+  State ..> Key
+}
+
+package "Наблюдатель (Observer)" {
+  class EventBus <<Subject>> {
+    - subscribers : Vec<Weak<RefCell<dyn Observer>>>
+    + delivered : u32
+    + subscribe(o : &Rc<RefCell<dyn Observer>>)
+    + unsubscribe(o)
+    + publish(event : &GameEvent)
+    + subscriber_count() : usize
+  }
+  interface Observer <<Observer>> {
+    + notify(event : &GameEvent)
+  }
+  class TransitionLog <<ConcreteObserver>> {
+    + lines : Vec<String>
+  }
+  class HighScore <<ConcreteObserver>> {
+    + best : u32
+    + scores : Vec<u32>
+  }
+  class Stats <<ConcreteObserver>> {
+    + games, food : u32
+    + longest : usize
+  }
+  class Commentator <<ConcreteObserver>> {
+    + said : Vec<String>
+  }
+  enum GameEvent {
+    StateChanged{tick, from, to}
+    GameStarted{game_no}
+    FoodEaten{tick, score, length}
+    GameOver{tick, score, reason}
+  }
+  Observer <|.. TransitionLog
+  Observer <|.. HighScore
+  Observer <|.. Stats
+  Observer <|.. Commentator
+  EventBus o--> "*" Observer : Weak
+  EventBus ..> GameEvent
+}
+
+Session o-- "1" State : текущее
+Session *-- EventBus
+State ..> Session : меняет игру
+@enduml

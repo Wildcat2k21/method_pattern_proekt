@@ -1,0 +1,21 @@
+# cargo-hakari: генерирует workspace-hack — крейт без кода, который выравнивает фичи общих
+# транзитивных зависимостей, чтобы любая сборка (`-p lbN` или `--workspace`) переиспользовала
+# одни и те же артефакты из target/.
+#
+#   cargo hakari generate      # пересчитать секцию HAKARI в workspace-hack/Cargo.toml
+#   cargo hakari manage-deps   # добавить workspace-hack в управляемые крейты
+#   cargo hakari verify        # проверить, что фичи действительно унифицированы
+
+hakari-package = "workspace-hack"
+
+# Формат вывода; версия 4 — текущая (cargo-hakari ≥ 0.9.22).
+dep-format-version = "4"
+
+# Для hakari резолверы v2 и v3 идентичны; в корневом Cargo.toml стоит "3".
+resolver = "2"
+
+# Строки зависимости вида `workspace-hack.workspace = true`: путь задан один раз
+# в [workspace.dependencies] корневого Cargo.toml.
+workspace-hack-line-style = "workspace-dotted"
+
+platforms = ["x86_64-unknown-linux-gnu"]

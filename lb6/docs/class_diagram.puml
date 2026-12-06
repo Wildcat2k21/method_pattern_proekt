@@ -1,0 +1,64 @@
+@startuml
+title ЛР6. Заместитель
+skinparam classAttributeIconSize 0
+skinparam shadowing false
+hide empty members
+
+interface Leaderboard <<Subject>> {
+  + top(n) : Vec<Entry>
+  + submit(entry : Entry) : Result<(), BoardError>
+}
+
+class RemoteLeaderboard <<RealSubject>> {
+  - net : Rc<Network>
+  - rows : RefCell<Vec<Entry>>
+  + {static} connect(net) : RemoteLeaderboard
+}
+
+class LazyLeaderboard <<VirtualProxy>> {
+  - net : Rc<Network>
+  - real : RefCell<Option<Rc<RemoteLeaderboard>>>
+  + is_connected() : bool
+  - real() : Rc<RemoteLeaderboard>
+}
+
+class "CachedLeaderboard<L: Leaderboard>" as Cached <<CachingProxy>> {
+  - inner : L
+  - ttl_ms : u64
+  - cache : RefCell<Option<(u64, usize, Vec<Entry>)>>
+  + hits : Cell<u32>
+}
+
+class "GuardedLeaderboard<L: Leaderboard>" as Guarded <<ProtectionProxy>> {
+  - inner : L
+  + blocked : RefCell<Vec<(Entry, String)>>
+  + {static} validate(e : &Entry) : Result<(), String>
+}
+
+class Entry {
+  + player : String
+  + score : u32
+  + ticks : u32
+  + length : usize
+}
+
+class Network {
+  + now_ms, connects, requests, busy_ms : Cell<…>
+  + advance(ms)
+}
+
+class "HUD / main" as Client <<Client>> {
+  + hud_line(board : &dyn Leaderboard) : String
+}
+
+Leaderboard <|.. RemoteLeaderboard
+Leaderboard <|.. LazyLeaderboard
+Leaderboard <|.. Cached
+Leaderboard <|.. Guarded
+LazyLeaderboard o-- "0..1" RemoteLeaderboard : создаёт при\nпервом вызове
+Cached o-- "1" Leaderboard : inner
+Guarded o-- "1" Leaderboard : inner
+RemoteLeaderboard --> Network
+Client ..> Leaderboard
+Leaderboard ..> Entry
+@enduml

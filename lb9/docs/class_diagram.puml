@@ -1,0 +1,93 @@
+@startuml
+title ЛР9. Посредник и Снимок
+skinparam classAttributeIconSize 0
+skinparam shadowing false
+hide empty members
+
+class Director <<Mediator>> <<Originator>> {
+  - board : Board
+  - snake : SnakeUnit
+  - food : FoodUnit
+  - score : ScoreUnit
+  - achievements : AchievementUnit
+  - sound : SoundUnit
+  - tick : u32
+  - over : bool
+  + routes : Vec<String>
+  + turn(dir)
+  + tick() : Vec<Event>
+  - dispatch(first : Event) : Vec<Event>
+  + save() : Memento
+  + restore(m : &Memento)
+}
+
+package "Коллеги (Colleague)" {
+  class SnakeUnit {
+    + snake : Snake
+    - pending : u32
+    + step(board) : Event
+    + grow(n) : Event
+  }
+  class FoodUnit {
+    + cells : Vec<(Cell, u32)>
+    - rng : Rng
+    + take(cell) : Option<Event>
+    + place(board, occupied) : Option<Event>
+  }
+  class ScoreUnit {
+    + score : u32
+    + add(points) : Event
+  }
+  class AchievementUnit {
+    + unlocked : BTreeSet<&str>
+    + check(score, length) : Vec<Event>
+  }
+  class SoundUnit {
+    + played : Vec<&str>
+    + play(name)
+  }
+}
+
+enum Event {
+  HeadMoved(Cell)
+  Crashed(Collision)
+  FoodEaten{cell, points}
+  FoodPlaced(Cell)
+  ScoreChanged(u32)
+  Grew(usize)
+  Achievement(&str)
+}
+
+package "Снимок (Memento)" {
+  class Memento <<Memento>> {
+    - tick : u32
+    - snake : SnakeUnit
+    - food : FoodUnit
+    - score : ScoreUnit
+    - achievements : AchievementUnit
+    + label() : String
+    + tick() : u32
+  }
+  class Checkpoints <<Caretaker>> {
+    - slots : VecDeque<Memento>
+    - capacity : usize
+    + push(m) : Option<Memento>
+    + latest() : Option<&Memento>
+    + labels() : Vec<String>
+  }
+}
+
+Director *-- SnakeUnit
+Director *-- FoodUnit
+Director *-- ScoreUnit
+Director *-- AchievementUnit
+Director *-- SoundUnit
+SnakeUnit ..> Event : возвращает
+FoodUnit ..> Event : возвращает
+ScoreUnit ..> Event : возвращает
+AchievementUnit ..> Event : возвращает
+Director ..> Event : маршрутизирует
+Director ..> Memento : save() / restore()
+Checkpoints o-- "0..capacity" Memento
+note bottom of Memento : поля видны только модулю director,\nгде объявлен создатель Director
+@enduml

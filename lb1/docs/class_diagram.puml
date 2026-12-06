@@ -1,0 +1,78 @@
+@startuml
+title ЛР1. Строитель и Одиночка
+skinparam classAttributeIconSize 0
+skinparam shadowing false
+hide empty members
+
+package "Строитель (Builder)" {
+  class Presets <<Director>> {
+    + classic(player) : Result<GameSettings, SettingsError>
+    + arcade(player) : Result<GameSettings, SettingsError>
+    + maze(player) : Result<GameSettings, SettingsError>
+  }
+  class GameSettingsBuilder <<Builder>> {
+    - player : String
+    - board : Board
+    - initial_len : usize
+    - start_dir : Direction
+    - speed : SpeedRules
+    - walls : WallMode
+    - food_on_field : usize
+    - obstacles : Vec<Cell>
+    + player(name) : Self
+    + board(w, h) : Self
+    + snake(len, dir) : Self
+    + tick(base_ms, min_ms) : Self
+    + walls(mode) : Self
+    + food(count) : Self
+    + obstacle(cell) : Self
+    + wall_line(from, len) : Self
+    + build() : Result<GameSettings, SettingsError>
+  }
+  class GameSettings <<Product>> {
+    - player, board, initial_len, start_dir
+    - speed, walls, food_on_field, obstacles
+    + {static} builder() : GameSettingsBuilder
+    + initial_snake() : Vec<Cell>
+    + preview() : TextCanvas
+  }
+  enum SettingsError {
+    EmptyPlayerName
+    BoardTooSmall
+    SnakeDoesNotFit
+    ObstacleOutside
+    ObstacleOnSnake
+    TooMuchFood
+    SpeedRange
+  }
+  enum WallMode {
+    Solid
+    Wrap
+  }
+}
+
+package "Одиночка (Singleton)" {
+  class GameContext <<Singleton>> {
+    - {static} INSTANCE : OnceLock<GameContext>
+    - settings : GameSettings
+    - leaderboard : Mutex<Vec<ScoreRecord>>
+    + {static} init(settings) : Result<&'static GameContext, AlreadyInitialized>
+    + {static} instance() : &'static GameContext
+    + settings() : &GameSettings
+    + submit(player, score)
+    + top(n) : Vec<ScoreRecord>
+  }
+  class ScoreRecord {
+    + player : String
+    + score : u32
+  }
+}
+
+Presets ..> GameSettingsBuilder : управляет шагами
+GameSettingsBuilder ..> GameSettings : build()
+GameSettingsBuilder ..> SettingsError : <<create>>
+GameSettings --> WallMode
+GameContext *-- "1" GameSettings
+GameContext *-- "*" ScoreRecord
+GameContext --> GameContext : INSTANCE
+@enduml
